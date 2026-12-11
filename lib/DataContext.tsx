@@ -203,7 +203,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const lastSync = useMemo(() => {
     const times = ALL.map((k) => state[k].loadedAt).filter(Boolean) as string[]
-    return times.length ? times.sort().at(-1) ?? null : null
+    const sorted = times.sort()
+    return sorted.length ? sorted[sorted.length - 1] ?? null : null
   }, [state])
 
   const value = useMemo<DataContextValue>(
