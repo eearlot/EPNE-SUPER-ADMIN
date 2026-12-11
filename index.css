@@ -1,0 +1,187 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --color-ink: #141414;
+  --color-ink-soft: #1e1e1e;
+  --color-ink-muted: #2a2a2a;
+  --color-orange: #f7931e;
+  --color-orange-dark: #e07d0a;
+  --color-orange-light: #ffa94d;
+  --color-gold: #a8870f;
+  --color-bg: #eef0f2;
+  --color-card: #ffffff;
+  --color-border: #e0e3e7;
+  --color-muted: #6b7178;
+  --color-muted-light: #9ba3af;
+  --color-green: #16a34a;
+  --color-green-bg: #dcfce7;
+  --color-amber: #d97706;
+  --color-amber-bg: #fef3c7;
+  --color-red: #dc2626;
+  --color-red-bg: #fee2e2;
+  --color-blue: #2563eb;
+  --color-blue-bg: #dbeafe;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: 'Inter', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background: var(--color-bg);
+  margin: 0;
+}
+
+/* Hide scrollbar by default */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-thumb {
+  background: #2a2a2a;
+}
+
+/* ── Dark theme ─────────────────────────────────────────────────────────────
+   Remaps the light design tokens used across pages. The sidebar and login
+   brand panel keep the ink #141414 surface in both modes. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+.dark { color-scheme: dark; --color-bg: #0c0d0f; }
+.dark body { background: #0c0d0f; color: #e8e9eb; }
+.dark .bg-\[\#eef0f2\] { background-color: #0c0d0f; }
+.dark .bg-white { background-color: #17191c; }
+.dark .bg-\[\#fafbfc\], .dark .bg-\[\#f3f4f6\], .dark .bg-\[\#f0f1f3\], .dark .bg-gray-50 { background-color: #1f2226; }
+.dark .hover\:bg-\[\#fafbfc\]:hover, .dark .hover\:bg-\[\#f3f4f6\]:hover, .dark .hover\:bg-\[\#f9fafb\]:hover { background-color: #23262b; }
+.dark .text-\[\#141414\] { color: #f1f2f3; }
+.dark .text-\[\#6b7178\] { color: #9aa1a9; }
+.dark .text-\[\#9ba3af\] { color: #737a83; }
+.dark .border-\[\#e0e3e7\], .dark .border-gray-200, .dark .border-\[\#e5e7eb\] { border-color: #2a2d32; }
+.dark .border-\[\#f0f1f3\], .dark .divide-\[\#f0f1f3\] > * { border-color: #22252a; }
+.dark .bg-\[\#fff7ed\], .dark .bg-\[\#fef9f0\], .dark .bg-orange-50 { background-color: rgb(247 147 30 / 0.12); }
+.dark .bg-\[\#dcfce7\] { background-color: rgb(22 163 74 / 0.16); }
+.dark .bg-\[\#fef3c7\] { background-color: rgb(217 119 6 / 0.16); }
+.dark .bg-\[\#fee2e2\], .dark .hover\:bg-\[\#fecaca\]:hover { background-color: rgb(220 38 38 / 0.16); }
+.dark .bg-\[\#dbeafe\], .dark .bg-blue-50 { background-color: rgb(37 99 235 / 0.16); }
+.dark .border-\[\#bbf7d0\], .dark .border-\[\#fde68a\], .dark .border-\[\#fecaca\], .dark .border-\[\#bfdbfe\], .dark .border-orange-200, .dark .border-blue-200 { border-color: transparent; }
+.dark .text-\[\#16a34a\] { color: #4ade80; }
+.dark .text-\[\#dc2626\] { color: #f87171; }
+.dark .text-\[\#d97706\] { color: #fbbf24; }
+.dark .text-\[\#2563eb\], .dark .text-blue-700 { color: #60a5fa; }
+.dark .text-orange-700 { color: #ffa94d; }
+.dark ::-webkit-scrollbar-thumb { background: #2a2d32; }
+.dark .recharts-cartesian-grid line { stroke: #2a2d32; }
+.dark .recharts-cartesian-axis-tick text { fill: #9aa1a9; }
+.dark .recharts-default-tooltip { background: #17191c !important; border-color: #2a2d32 !important; }
+
+@media print {
+  aside, header, nav { display: none !important; }
+}
+
+/* ── Motion ─────────────────────────────────────────────────────────────── */
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes drift { 0%,100% { transform: translate(0,0); } 50% { transform: translate(24px,-18px); } }
+@keyframes shake { 0%,100% { transform: none; } 20%,60% { transform: translateX(-6px); } 40%,80% { transform: translateX(6px); } }
+@keyframes shimmer { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(260%) skewX(-20deg); } }
+@keyframes scan { from { background-position: 0 0; } to { background-position: 0 48px; } }
+@keyframes pulse-dot { 0% { box-shadow: 0 0 0 0 rgb(22 163 74 / .5); } 100% { box-shadow: 0 0 0 8px rgb(22 163 74 / 0); } }
+@keyframes wipe { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+.fx-rise { animation: rise .6s cubic-bezier(.2,.7,.2,1) both; }
+.fx-fade { animation: fade .5s ease both; }
+.fx-pop { animation: pop .28s cubic-bezier(.2,.8,.2,1) both; }
+.fx-shake { animation: shake .4s ease; }
+.fx-drift { animation: drift 14s ease-in-out infinite; }
+.fx-drift-slow { animation: drift 22s ease-in-out infinite reverse; }
+.fx-pulse { animation: pulse-dot 1.8s ease-out infinite; }
+.fx-d1 { animation-delay: .08s; } .fx-d2 { animation-delay: .16s; } .fx-d3 { animation-delay: .24s; }
+.fx-d4 { animation-delay: .32s; } .fx-d5 { animation-delay: .4s; }
+
+/* blueprint grid slowly scrolling behind the login brand panel */
+.fx-blueprint {
+  background-image: linear-gradient(rgb(247 147 30 / .06) 1px, transparent 1px),
+                    linear-gradient(90deg, rgb(247 147 30 / .06) 1px, transparent 1px);
+  background-size: 48px 48px;
+  animation: scan 6s linear infinite;
+  mask-image: radial-gradient(ellipse at 30% 60%, #000 20%, transparent 75%);
+}
+
+/* orange sweep across primary buttons on hover */
+.fx-shine { position: relative; overflow: hidden; }
+.fx-shine::after {
+  content: ''; position: absolute; inset: 0 auto 0 0; width: 40%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / .35), transparent);
+  transform: translateX(-120%) skewX(-20deg);
+}
+.fx-shine:hover::after { animation: shimmer .8s ease; }
+
+/* input underline that grows on focus */
+.fx-field { position: relative; }
+.fx-field::after {
+  content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; border-radius: 2px;
+  background: #f7931e; transform: scaleX(0); transform-origin: left; transition: transform .3s ease;
+}
+.fx-field:focus-within::after { transform: scaleX(1); }
+
+.fx-lift { transition: transform .2s ease, box-shadow .2s ease; }
+.fx-lift:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -12px rgb(20 20 20 / .25); }
+
+/* stagger children of grids (KPI rows, org cards) */
+.fx-stagger > * { animation: rise .5s cubic-bezier(.2,.7,.2,1) both; }
+.fx-stagger > *:nth-child(2) { animation-delay: .06s; }
+.fx-stagger > *:nth-child(3) { animation-delay: .12s; }
+.fx-stagger > *:nth-child(4) { animation-delay: .18s; }
+.fx-stagger > *:nth-child(n+5) { animation-delay: .24s; }
+
+.fx-row { animation: fade .4s ease both; }
+.fx-nav-active { position: relative; }
+.fx-nav-active::before {
+  content: ''; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0;
+  background: #f7931e; animation: wipe .3s ease both; transform-origin: top;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* ── Login brand flourishes ── */
+@keyframes spin { to { transform: translateY(-50%) rotate(360deg); } }
+@keyframes draw { from { stroke-dashoffset: 190; } to { stroke-dashoffset: 0; } }
+@keyframes bar { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes hazard { to { background-position: 28px 0; } }
+@keyframes sheen { to { background-position: 200% center; } }
+.fx-spin-slow { animation: spin 90s linear infinite; }
+.fx-draw { stroke-dasharray: 190; animation: draw 2s .4s ease both; }
+.fx-bar { transform-origin: bottom; animation: bar .7s cubic-bezier(.2,.8,.2,1) both; }
+.fx-grow-x { transform-origin: left; animation: wipe .9s .5s cubic-bezier(.2,.8,.2,1) both; }
+.fx-hazard {
+  background: repeating-linear-gradient(-45deg, #f7931e 0 7px, #141414 7px 14px);
+  background-size: 28px 100%; animation: hazard 1.2s linear infinite;
+}
+.fx-gradient-text {
+  background: linear-gradient(90deg, #f7931e, #ffc46b, #a8870f, #f7931e);
+  background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: sheen 5s linear infinite;
+}
