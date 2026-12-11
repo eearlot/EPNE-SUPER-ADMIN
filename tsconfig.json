@@ -17,7 +17,7 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
     "paths": {
-      "@epne/shared": ["../../packages/shared/src"]
+      "@epne/shared": ["./shared/src"]
     }
   },
   "include": [

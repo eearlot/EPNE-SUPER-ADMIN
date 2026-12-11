@@ -39,7 +39,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), tailwindcss(), federationPlugin(env)],
     resolve: {
       alias: {
-        '@epne/shared': path.resolve(import.meta.dirname, '../../packages/shared/src'),
+        '@epne/shared': path.resolve(import.meta.dirname, './shared/src'),
       },
     },
     server: {
