@@ -132,6 +132,15 @@ export async function resolveAccess(client: SupabaseClient, session: Session, op
       if (joinErr) throw joinErr
       membership = joined as CustomerMembership
     }
+    const status = (membership.status ?? '').trim()
+    if (status === 'Pending') {
+      throw new AccessDeniedError(
+        'Your account is pending admin approval. Please wait for an administrator to approve your account.',
+      )
+    }
+    if (status === 'Deactivated' || status === 'Inactive') {
+      throw new AccessDeniedError('Your account has been deactivated. Please contact an administrator.')
+    }
     const { data: org } = await client.from('organizations').select('*').eq('id', membership.org_id).maybeSingle()
     return { session, profile: p, org: (org ?? storeOrg) as Organization, customer: membership, kind: 'customer' }
   }
