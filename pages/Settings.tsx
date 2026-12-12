@@ -9,6 +9,7 @@ const DATASET_LABEL: Record<DatasetKey, string> = {
   organizations: 'Organizations', summaries: 'Organization summaries (view)', products: 'Products (view)', categories: 'Categories',
   customers: 'Customers (view)', suppliers: 'Suppliers', orders: 'Orders (view)', payments: 'Payments (view)', movements: 'Inventory movements',
   activity: 'Activity log', profiles: 'User profiles', statuses: 'Status lists', monthly: 'Monthly sales (view)',
+  restock_requests: 'Restock requests',
 };
 
 function strongEnough(p: string) {

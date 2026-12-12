@@ -292,3 +292,22 @@ export type MonthlySales = {
   pending_payments: number
   incomplete_count: number
 }
+
+export type RestockRequestRow = {
+  id: string
+  org_id: string
+  org_slug: OrgSlug
+  org_name: string
+  request_code: string | null
+  product_id: string | null
+  product_name: string
+  current_stock: number | null
+  qty: number | null
+  items: { productId?: string; name?: string; qty?: number; unit?: string }[]
+  priority: string
+  note: string
+  status: string
+  response: string | null
+  requested_by_name: string
+  created_at: string
+}

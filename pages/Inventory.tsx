@@ -9,16 +9,17 @@ import { peso, short, when } from '../lib/format';
 import type { OrgFilter, Product } from '../lib/types';
 
 export default function Inventory({ orgFilter, embedded }: { orgFilter: OrgFilter; embedded?: boolean }) {
-  const { products, movements, suppliers, mutate } = useData();
+  const { products, movements, suppliers, restock_requests, mutate } = useData();
   const { query: navQuery } = useNav();
   const targetProductId = navQuery.get('productId') ?? '';
   const targetSku = navQuery.get('sku') ?? '';
   const targetProductName = navQuery.get('productName') ?? '';
   const [highlightedId, setHighlightedId] = useState<string>('');
-  const [view, setView] = useState<'stock' | 'movements'>('stock');
+  const [view, setView] = useState<'stock' | 'requests' | 'movements'>('stock');
   const [stock, setStock] = useState('all');
   const [mtype, setMtype] = useState('all');
   const [adjusting, setAdjusting] = useState<Product | null>(null);
+  const [complyingId, setComplyingId] = useState<string>('');
   const [form, setForm] = useState({ type: 'in', qty: '', reference: '', reason: '', supplier_id: '', unit_cost: '' });
   const [err, setErr] = useState('');
 
@@ -50,6 +51,90 @@ export default function Inventory({ orgFilter, embedded }: { orgFilter: OrgFilte
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetProductId, targetSku, targetProductName, scoped.length]);
   const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const productByOrgName = useMemo(
+    () => new Map(products.map((p) => [`${p.org_slug}:${p.name.toLowerCase()}`, p])),
+    [products],
+  );
+
+  type ActiveStockRequest = {
+    key: string;
+    requestId: string;
+    requestCode: string | null;
+    org_slug: Product['org_slug'];
+    org_name: string;
+    product: Product;
+    requestedQty: number;
+    priority: string;
+    note: string;
+    requestedBy: string;
+    createdAt: string;
+    isBatch: boolean;
+  };
+
+  // Show only active requests whose products are STILL low stock (stock_qty <= reorder_level).
+  // Once complied or replenished above reorder_level, they automatically disappear.
+  const activeRequests = useMemo(() => {
+    const out: ActiveStockRequest[] = [];
+    for (const r of restock_requests) {
+      if (orgFilter !== 'all' && r.org_slug !== orgFilter) continue;
+      if (!['pending', 'approved', 'sent'].includes(String(r.status ?? '').toLowerCase())) continue;
+      const itemsList = Array.isArray(r.items) && r.items.length > 0
+        ? r.items.map((it) => ({
+            product:
+              (it.productId ? productById.get(String(it.productId)) : undefined) ??
+              (it.name ? productByOrgName.get(`${r.org_slug}:${String(it.name).toLowerCase()}`) : undefined),
+            qty: Number(it.qty ?? 0),
+          }))
+        : [
+            {
+              product:
+                (r.product_id ? productById.get(String(r.product_id)) : undefined) ??
+                (r.product_name ? productByOrgName.get(`${r.org_slug}:${r.product_name.toLowerCase()}`) : undefined),
+              qty: Number(r.qty ?? 0),
+            },
+          ];
+
+      for (const entry of itemsList) {
+        const prod = entry.product;
+        if (!prod) continue;
+        // Trigger point = low stock. Once stock_qty > reorder_level, it leaves the list.
+        if (prod.stock_qty > prod.reorder_level) continue;
+        const needed = entry.qty > 0 ? entry.qty : Math.max(1, prod.reorder_level * 3 - prod.stock_qty);
+        out.push({
+          key: `${r.id}:${prod.id}`,
+          requestId: r.id,
+          requestCode: r.request_code,
+          org_slug: r.org_slug,
+          org_name: r.org_name,
+          product: prod,
+          requestedQty: needed,
+          priority: r.priority || 'Normal',
+          note: r.note || '',
+          requestedBy: r.requested_by_name || 'Staff',
+          createdAt: r.created_at,
+          isBatch: Array.isArray(r.items) && r.items.length > 1,
+        });
+      }
+    }
+    return out;
+  }, [restock_requests, orgFilter, productById, productByOrgName]);
+
+  const complyRequest = async (reqItem: ActiveStockRequest) => {
+    setComplyingId(reqItem.key);
+    await mutate(
+      `Restocked ${reqItem.product.name} (+${reqItem.requestedQty})`,
+      () =>
+        fedExec(reqItem.org_slug, 'comply_restock', {
+          request_id: reqItem.isBatch ? '' : reqItem.requestId,
+          product_id: reqItem.product.id,
+          qty: reqItem.requestedQty,
+          reference: reqItem.requestCode || 'RESTOCK-COMPLIED',
+          reason: `Complied stock request from ${reqItem.org_name} (${reqItem.requestedBy})`,
+        }),
+      ['products', 'movements', 'summaries', 'restock_requests'],
+    );
+    setComplyingId('');
+  };
   const mrows = useMemo(() => movements.filter((m) => {
     const p = productById.get(m.product_id);
     return p && (orgFilter === 'all' || p.org_slug === orgFilter) && (mtype === 'all' || m.type === mtype);
@@ -66,7 +151,7 @@ export default function Inventory({ orgFilter, embedded }: { orgFilter: OrgFilte
     const ok = await mutate(`Stock ${form.type} recorded for ${adjusting.sku}`, () => fedExec(adjusting.org_slug, 'inventory_movement', {
       p_product_id: adjusting.id, p_type: form.type, p_qty: qty, p_reference: form.reference || 'SUPER-ADMIN', p_reason: form.reason.trim(),
       p_supplier_id: form.supplier_id || null, p_unit_cost: form.unit_cost ? Number(form.unit_cost) : null,
-    }), ['products', 'movements', 'summaries']);
+    }), ['products', 'movements', 'summaries', 'restock_requests']);
     if (ok) setAdjusting(null);
   };
 
@@ -84,9 +169,13 @@ export default function Inventory({ orgFilter, embedded }: { orgFilter: OrgFilte
         <KpiCard label="Low stock" value={String(low)} />
         <KpiCard label="Out of stock" value={String(out)} />
       </div>
-      <div className="flex gap-1 mb-4" role="tablist">
-        {(['stock', 'movements'] as const).map((v) => (
-          <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} className={`px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${view === v ? 'bg-[#141414] text-white' : 'bg-white border border-[#e0e3e7] text-[#6b7178]'}`}>{v === 'stock' ? 'Stock levels' : 'Movements ledger'}</button>
+      <div className="flex flex-wrap gap-1 mb-4" role="tablist">
+        {([
+          ['stock', 'Stock levels'],
+          ['requests', `Stock requests (${activeRequests.length})`],
+          ['movements', 'Movements ledger'],
+        ] as const).map(([v, label]) => (
+          <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} className={`px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${view === v ? 'bg-[#141414] text-white' : 'bg-white border border-[#e0e3e7] text-[#6b7178]'}`}>{label}</button>
         ))}
       </div>
       {view === 'stock' ? (
@@ -127,6 +216,85 @@ export default function Inventory({ orgFilter, embedded }: { orgFilter: OrgFilte
             <Pagination page={t.page} pages={t.pages} total={t.filtered.length} onPage={t.setPage} />
           </Card>
         </>
+      ) : view === 'requests' ? (
+        <Card className="p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-bold text-[#141414]">Active Stock Requests (Electrical, Plumbing &amp; Steel)</p>
+              <p className="text-xs text-[#6b7178]">Triggered when items hit low stock. Complied or replenished items are automatically cleared from this list.</p>
+            </div>
+            <span className="rounded-full bg-[#fef3c7] px-3 py-1 text-xs font-bold text-[#b45309]">
+              {activeRequests.length} active request(s)
+            </span>
+          </div>
+          {activeRequests.length === 0 ? (
+            <div className="py-12 text-center text-sm text-[#6b7178]">
+              No pending low-stock requests across the 3 organizations. All complied items are automatically cleared.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-max text-sm">
+                <thead>
+                  <tr className="border-b border-[#e0e3e7] text-left text-[10px] font-bold uppercase tracking-widest text-[#6b7178] font-mono">
+                    <th className="py-3 px-4">Org</th>
+                    <th className="py-3 px-4">Product</th>
+                    <th className="py-3 px-4 text-right">Current / Reorder</th>
+                    <th className="py-3 px-4 text-right">Requested Qty</th>
+                    <th className="py-3 px-4">Priority</th>
+                    <th className="py-3 px-4">Requested By</th>
+                    <th className="py-3 px-4">When</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {activeRequests.map((reqItem) => (
+                    <tr key={reqItem.key} className="border-b border-[#f0f1f3]">
+                      <td className="py-3 px-4"><OrgBadge slug={reqItem.org_slug} /></td>
+                      <td className="py-3 px-4">
+                        <p className="font-semibold text-[#141414]">{reqItem.product.name}</p>
+                        <p className="font-mono text-xs text-[#6b7178]">{reqItem.product.sku}{reqItem.requestCode ? ` · ${reqItem.requestCode}` : ''}</p>
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono">
+                        <span className="font-bold text-[#dc2626]">{reqItem.product.stock_qty}</span>
+                        <span className="text-[#6b7178]"> / {reqItem.product.reorder_level}</span>
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono font-bold text-[#141414]">+{reqItem.requestedQty}</td>
+                      <td className="py-3 px-4">
+                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${reqItem.priority === 'Urgent' ? 'bg-[#fee2e2] text-[#dc2626]' : 'bg-[#fef3c7] text-[#b45309]'}`}>
+                          {reqItem.priority}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-xs text-[#4b5563]">{reqItem.requestedBy}</td>
+                      <td className="py-3 px-4 text-xs text-[#6b7178]">{when(reqItem.createdAt)}</td>
+                      <td className="py-3 px-4 text-right">
+                        <div className="flex justify-end gap-2">
+                          <Btn
+                            size="sm"
+                            disabled={complyingId === reqItem.key}
+                            onClick={() => void complyRequest(reqItem)}
+                          >
+                            {complyingId === reqItem.key ? 'Complying…' : 'Comply & Restock'}
+                          </Btn>
+                          <Btn
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => {
+                              setErr('');
+                              setForm({ type: 'in', qty: String(reqItem.requestedQty), reference: reqItem.requestCode || 'SUPER-ADMIN', reason: 'Restock complied by Super Admin', supplier_id: '', unit_cost: '' });
+                              setAdjusting(reqItem.product);
+                            }}
+                          >
+                            Adjust
+                          </Btn>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2 mb-4">

@@ -393,6 +393,42 @@ async function handleMutate(clients: Clients, body: { orgSlug: OrgSlug; op: stri
     case 'inventory_movement': {
       const { error } = await sb.rpc('apply_inventory_movement', payload);
       if (error) throw new Error(error.message);
+      const pid = String(payload.p_product_id ?? '');
+      if (pid) {
+        const { data: prod } = await sb.from('products').select('id, stock_qty, reorder_level').eq('id', pid).maybeSingle();
+        if (prod && Number(prod.stock_qty ?? 0) > Number(prod.reorder_level ?? 0)) {
+          await sb
+            .from('restock_requests')
+            .update({ status: 'Restocked', response: 'Replenished above reorder level by Super Admin' })
+            .eq('product_id', pid)
+            .in('status', ['Pending', 'Approved', 'Sent']);
+        }
+      }
+      return { ok: true };
+    }
+    case 'comply_restock': {
+      const requestId = String(payload.request_id ?? '');
+      const pid = String(payload.product_id ?? '');
+      const qty = Math.trunc(Number(payload.qty ?? 0));
+      if (pid && qty > 0) {
+        const { error: mvErr } = await sb.rpc('apply_inventory_movement', {
+          p_product_id: pid,
+          p_type: 'in',
+          p_qty: qty,
+          p_reference: String(payload.reference || 'RESTOCK-COMPLIED'),
+          p_reason: String(payload.reason || 'Restock request complied by Super Admin'),
+          p_supplier_id: null,
+          p_unit_cost: null,
+        });
+        if (mvErr) throw new Error(mvErr.message);
+      }
+      if (requestId) {
+        const { error: reqErr } = await sb
+          .from('restock_requests')
+          .update({ status: 'Restocked', response: 'Complied and restocked by Super Admin' })
+          .eq('id', requestId);
+        if (reqErr) throw new Error(reqErr.message);
+      }
       return { ok: true };
     }
     default:

@@ -4,7 +4,7 @@ import { fetchFederatedDatasets, subscribeFederationEvents, type RestockAlert } 
 import { supabase } from './supabase'
 import type {
   ActivityLog, Category, Customer, MonthlySales, Movement, Order, OrgSlug, OrgStatus, OrgSummary, Organization, Payment,
-  Product, Profile, Supplier,
+  Product, Profile, RestockRequestRow, Supplier,
 } from './types'
 
 // ---------------------------------------------------------------------------
@@ -25,6 +25,7 @@ type Datasets = {
   profiles: Profile[]
   statuses: OrgStatus[]
   monthly: MonthlySales[]
+  restock_requests: RestockRequestRow[]
 }
 export type DatasetKey = keyof Datasets
 
@@ -47,24 +48,25 @@ const NUMERIC: Partial<Record<DatasetKey, string[]>> = {
 // Which datasets to reload when a table changes (realtime)
 const TABLE_TO_DATASETS: Record<string, DatasetKey[]> = {
   organizations: ['organizations', 'summaries'],
-  products: ['products', 'summaries'],
+  products: ['products', 'summaries', 'restock_requests'],
   categories: ['categories', 'products'],
   suppliers: ['suppliers', 'products', 'summaries'],
   customers: ['customers', 'summaries'],
   sales_orders: ['orders', 'summaries', 'monthly', 'customers', 'payments'],
   payments: ['payments', 'orders', 'summaries', 'monthly'],
-  inventory_movements: ['movements', 'products', 'summaries'],
+  inventory_movements: ['movements', 'products', 'summaries', 'restock_requests'],
+  restock_requests: ['restock_requests'],
   activity_logs: ['activity'],
   profiles: ['profiles', 'summaries'],
 }
 
 const ALL: DatasetKey[] = [
   'organizations', 'summaries', 'products', 'categories', 'customers', 'suppliers',
-  'orders', 'payments', 'movements', 'activity', 'profiles', 'statuses', 'monthly',
+  'orders', 'payments', 'movements', 'activity', 'profiles', 'statuses', 'monthly', 'restock_requests',
 ]
 const EMPTY: Datasets = {
   organizations: [], summaries: [], products: [], categories: [], customers: [], suppliers: [], orders: [], payments: [],
-  movements: [], activity: [], profiles: [], statuses: [], monthly: [],
+  movements: [], activity: [], profiles: [], statuses: [], monthly: [], restock_requests: [],
 }
 
 function normalize(key: DatasetKey, rows: unknown[]): unknown[] {
