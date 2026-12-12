@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { KpiCard, StatusBadge, Card, OrgBadge } from '../components/shared';
 import { DataState, GroupBadge } from '../components/ui';
@@ -40,6 +40,40 @@ export default function Dashboard({ orgFilter }: { orgFilter: OrgFilter }) {
   const lowStock = products.filter((p) => (orgFilter === 'all' || p.org_slug === orgFilter) && p.is_active && (p.stock_status === 'Low Stock' || p.stock_status === 'Out of Stock'));
   const users = profiles.filter((p) => p.role !== 'customer' && (orgFilter === 'all' ? true : p.org_id && orgIds.has(p.org_id)));
   const incomplete = total('incomplete_payment_orders');
+
+  const [salesYear, setSalesYear] = useState<string>('all');
+
+  const availableYears = useMemo(() => {
+    const yrs = new Set<string>(['2024', '2025', '2026']);
+    for (const m of monthly) {
+      if (orgFilter === 'all' || m.org_slug === orgFilter) yrs.add(m.month.slice(0, 4));
+    }
+    return Array.from(yrs).sort((a, b) => b.localeCompare(a));
+  }, [monthly, orgFilter]);
+
+  const yearlySalesData = useMemo(() => {
+    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    if (salesYear === 'all') {
+      const byYear = new Map<string, Record<string, number | string>>();
+      for (const y of [...availableYears].sort()) byYear.set(y, { label: y, electrical: 0, plumbing: 0, steel: 0 });
+      for (const m of monthly) {
+        if (orgFilter !== 'all' && m.org_slug !== orgFilter) continue;
+        const y = m.month.slice(0, 4);
+        const row = byYear.get(y) ?? { label: y, electrical: 0, plumbing: 0, steel: 0 };
+        row[m.org_slug] = Number(row[m.org_slug] ?? 0) + Number(m.gross_sales ?? 0);
+        byYear.set(y, row);
+      }
+      return Array.from(byYear.values());
+    }
+    const rows: Record<string, number | string>[] = MONTHS.map((label) => ({ label, electrical: 0, plumbing: 0, steel: 0 }));
+    for (const m of monthly) {
+      if (orgFilter !== 'all' && m.org_slug !== orgFilter) continue;
+      if (!m.month.startsWith(salesYear + '-')) continue;
+      const idx = Math.max(0, Math.min(11, parseInt(m.month.slice(5, 7), 10) - 1));
+      rows[idx][m.org_slug] = Number(rows[idx][m.org_slug] ?? 0) + Number(m.gross_sales ?? 0);
+    }
+    return rows;
+  }, [monthly, orgFilter, salesYear, availableYears]);
 
   // Monthly sales per org from v_sales_monthly (last 12 months that have data)
   const chartData = useMemo(() => {
@@ -144,6 +178,48 @@ export default function Dashboard({ orgFilter }: { orgFilter: OrgFilter }) {
             )}
           </Card>
         </div>
+
+        <Card className="p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-[#6b7178]">
+                {salesYear === 'all' ? 'Yearly Gross Sales Comparison' : `Monthly Gross Sales — ${salesYear}`}
+              </p>
+              <p className="text-[11px] text-[#6b7178] mt-0.5">Adjust the year filter to inspect annual or monthly performance</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSalesYear('all')}
+                className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer transition ${salesYear === 'all' ? 'bg-[#141414] text-white' : 'bg-[#f4f5f7] text-[#4b5563] hover:bg-[#e5e7eb]'}`}
+              >
+                All Years
+              </button>
+              {availableYears.map((y) => (
+                <button
+                  key={y}
+                  type="button"
+                  onClick={() => setSalesYear(y)}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer transition ${salesYear === y ? 'bg-[#f7931e] text-white' : 'bg-[#f4f5f7] text-[#4b5563] hover:bg-[#e5e7eb]'}`}
+                >
+                  {y}
+                </button>
+              ))}
+            </div>
+          </div>
+          <ResponsiveContainer width="100%" height={240}>
+            <BarChart data={yearlySalesData} barCategoryGap="28%">
+              <CartesianGrid strokeDasharray="3 3" stroke="#f0f1f3" />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fontFamily: 'JetBrains Mono', fill: '#6b7178' }} axisLine={false} tickLine={false} />
+              <YAxis tickFormatter={short} tick={{ fontSize: 10, fontFamily: 'JetBrains Mono', fill: '#6b7178' }} axisLine={false} tickLine={false} />
+              <Tooltip content={<ChartTooltip />} />
+              <Legend wrapperStyle={{ fontSize: 11, fontFamily: 'JetBrains Mono' }} />
+              {organizations.filter((o) => orgFilter === 'all' || o.slug === orgFilter).map((o) => (
+                <Bar key={o.slug} dataKey={o.slug} name={o.name.replace('EPNE ', '')} fill={ORG_COLORS[o.slug]} radius={[3, 3, 0, 0]} />
+              ))}
+            </BarChart>
+          </ResponsiveContainer>
+        </Card>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {[{ title: 'Order Status Distribution', data: statusDist }, { title: 'Payment Status Distribution', data: payDist }].map((c) => (
